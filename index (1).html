@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#6f1738">
+<title>Bloom Studio</title>
+<style>
+:root{--wine:#711b3d;--pink:#f6dce5;--cream:#fffaf5;--gold:#c69a55;--ink:#34242b}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#fffaf5,#f8e8ed);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink)}
+header{background:var(--wine);color:white;padding:24px 18px 20px;text-align:center}
+header .flower{font-size:28px}h1{margin:5px 0;font-family:Georgia,serif;font-size:30px;letter-spacing:.3px}header p{margin:5px 0 0;color:#f8dce6;font-size:13px}
+main{max-width:760px;margin:20px auto;padding:0 14px 35px}.tabs{display:flex;gap:8px;margin-bottom:14px}
+button,.tab{border:0;border-radius:14px;padding:12px 15px;font-weight:650;cursor:pointer}
+.tab{flex:1;background:#ead3dc;color:var(--wine)}.tab.active{background:var(--wine);color:white}
+.panel{background:white;border:1px solid #f0dce4;border-radius:20px;padding:18px;box-shadow:0 8px 28px #6f173811}
+h2{font: bold 21px Georgia,serif;color:var(--wine);margin:2px 0 8px} .hint{font-size:13px;color:#78656c;line-height:1.5;margin:0 0 16px}
+label{display:block;font-size:13px;font-weight:700;margin:13px 0 6px}
+input[type=file],input[type=text],textarea,select{width:100%;border:1px solid #e6cbd5;border-radius:12px;padding:11px;background:#fffdfd;color:var(--ink);font:inherit}
+textarea{min-height:76px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.primary{background:var(--wine);color:white;width:100%;margin-top:14px}.secondary{background:#f4e4ea;color:var(--wine);width:100%;margin-top:8px}
+.preview{margin-top:16px;border-radius:17px;overflow:hidden;background:#24151d;min-height:220px;display:flex;align-items:center;justify-content:center;position:relative}
+canvas{width:100%;height:auto;display:block}.preview-note{color:#fff;padding:25px;text-align:center;font-size:14px}
+small{display:block;color:#806e75;line-height:1.45;margin-top:8px}
+.hidden{display:none!important}.footer{text-align:center;color:#8c727c;font-size:12px;padding:20px}
+#status{font-size:13px;color:var(--wine);margin-top:10px;min-height:18px}
+@media(max-width:480px){.row{grid-template-columns:1fr}header{padding-top:20px}.panel{padding:15px}}
+</style>
+</head>
+<body>
+<header><div class="flower">🌷</div><h1>Bloom Studio</h1><p>Create something beautiful. Grow. Glow. Bloom.</p></header>
+<main>
+<div class="tabs">
+<button class="tab active" id="photoTab" type="button">Photo video</button>
+<button class="tab" id="quoteTab" type="button">Quote video</button>
+</div>
+<section class="panel" id="photoPanel">
+<h2>Turn photos into a video</h2>
+<p class="hint">Choose up to 8 photos, add a message and export a simple slideshow video.</p>
+<label for="photos">Your photos</label><input id="photos" type="file" accept="image/*" multiple>
+<label for="photoCaption">Text on your video (optional)</label><input id="photoCaption" type="text" maxlength="90" placeholder="A little reminder: keep blooming...">
+<div class="row">
+<div><label for="seconds">Seconds per photo</label><select id="seconds"><option value="2">2 seconds</option><option value="3" selected>3 seconds</option><option value="4">4 seconds</option><option value="5">5 seconds</option></select></div>
+<div><label for="photoAudio">Voiceover or music (optional)</label><input id="photoAudio" type="file" accept="audio/*"></div>
+</div>
+<button class="primary" id="makeSlideshow" type="button">Preview slideshow</button>
+<button class="secondary" id="exportPhotos" type="button">Export video</button>
+<small>Export format is WebM. For best results, use Chrome. Audio is optional and must be a file already on your device.</small>
+</section>
+<section class="panel hidden" id="quotePanel">
+<h2>Create an animated quote</h2>
+<p class="hint">Make a gentle moving quote card for your page or story.</p>
+<label for="quote">Your quote</label><textarea id="quote" maxlength="180">She is becoming everything she once dreamed of.</textarea>
+<div class="row">
+<div><label for="theme">Background style</label><select id="theme"><option value="wine">Royal Burgundy</option><option value="blush">Blush Pink</option><option value="ivory">Warm Ivory</option><option value="sage">Soft Sage</option></select></div>
+<div><label for="duration">Video length</label><select id="duration"><option value="5">5 seconds</option><option value="8" selected>8 seconds</option><option value="10">10 seconds</option></select></div>
+</div>
+<label for="quoteAudio">Voiceover or music (optional)</label><input id="quoteAudio" type="file" accept="audio/*">
+<button class="primary" id="previewQuote" type="button">Preview quote</button>
+<button class="secondary" id="exportQuote" type="button">Export video</button>
+<small>Use your own recorded voiceover or audio file. This version animates text and does not generate AI speech.</small>
+</section>
+<div class="preview"><canvas id="canvas" width="720" height="900"></canvas><div id="empty" class="preview-note">Your preview will appear here ✨</div></div>
+<div id="status" role="status"></div>
+<div class="footer">Bloom Studio · A little space for your creativity 🌸</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const photoTab=$('photoTab'),quoteTab=$('quoteTab'),photoPanel=$('photoPanel'),quotePanel=$('quotePanel');
+let mode='photo', images=[], animationTimer=null, recorder=null, chunks=[], currentAudio=null;
+const canvas=$('canvas'),ctx=canvas.getContext('2d');
+function setMode(next){mode=next;photoPanel.classList.toggle('hidden',next!=='photo');quotePanel.classList.toggle('hidden',next!=='quote');photoTab.classList.toggle('active',next==='photo');quoteTab.classList.toggle('active',next==='quote');$('status').textContent='';drawPlaceholder();}
+photoTab.onclick=()=>setMode('photo');quoteTab.onclick=()=>setMode('quote');
+function drawPlaceholder(){ctx.fillStyle='#f5e6eb';ctx.fillRect(0,0,720,900);ctx.fillStyle='#711b3d';ctx.textAlign='center';ctx.font='42px Georgia';ctx.fillText('Bloom Studio',360,420);ctx.font='25px system-ui';ctx.fillText('Grow. Glow. Bloom.',360,475);$('empty').classList.add('hidden');}
+function roundedText(text,x,y,maxWidth,lineHeight){const words=text.split(/\s+/);let line='',lines=[];for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=word}else line=test}if(line)lines.push(line);const start=y-(lines.length-1)*lineHeight/2;lines.forEach((l,i)=>ctx.fillText(l,x,start+i*lineHeight));}
+function drawQuote(progress=0){const themes={wine:['#4d1029','#8c3154','#fff4f5','#f0c7d5'],blush:['#f4d9e3','#fff0f4','#711b3d','#a65b78'],ivory:['#fff8ed','#f1e2cf','#6e3c4e','#b38a56'],sage:['#dce7dc','#f3f0e6','#355447','#8b9d85']};const c=themes[$('theme').value]||themes.wine;const g=ctx.createLinearGradient(0,0,720,900);g.addColorStop(0,c[0]);g.addColorStop(1,c[1]);ctx.fillStyle=g;ctx.fillRect(0,0,720,900);ctx.strokeStyle=c[3];ctx.lineWidth=3;ctx.strokeRect(48,48,624,804);ctx.strokeRect(62,62,596,776);ctx.textAlign='center';ctx.fillStyle=c[2];ctx.font='28px Georgia';ctx.fillText('✦  A NOTE TO REMEMBER  ✦',360,235);ctx.globalAlpha=.7+.3*Math.sin(progress*Math.PI*2);ctx.font='bold 48px Georgia';roundedText($('quote').value||'Keep blooming.',360,440,530,66);ctx.globalAlpha=1;ctx.font='25px Georgia';ctx.fillText('Grow. Glow. Bloom.',360,680);ctx.font='22px Georgia';ctx.fillText('❀',360,755);}
+function drawPhoto(index){const img=images[index];ctx.fillStyle='#2b1720';ctx.fillRect(0,0,720,900);if(!img){drawPlaceholder();return}const scale=Math.max(720/img.width,900/img.height);const w=img.width*scale,h=img.height*scale;ctx.drawImage(img,(720-w)/2,(900-h)/2,w,h);const caption=$('photoCaption').value;if(caption){ctx.fillStyle='rgba(30,10,20,.55)';ctx.fillRect(0,730,720,170);ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 34px Georgia';roundedText(caption,360,815,630,43)}}
+function getStream(){return canvas.captureStream(24)}
+async function startExport(drawFn,seconds,audioFile,button){if(!canvas.captureStream||!window.MediaRecorder){$('status').textContent='Video export is not supported in this browser. Please try Chrome.';return}button.disabled=true;$('status').textContent='Preparing your video…';try{const stream=getStream();let audioCtx,source,dest;if(audioFile){audioCtx=new (window.AudioContext||window.webkitAudioContext)();await audioCtx.resume();const audio=new Audio();audio.src=URL.createObjectURL(audioFile);audio.loop=true;await audio.play();source=audioCtx.createMediaElementSource(audio);dest=audioCtx.createMediaStreamDestination();source.connect(dest);source.connect(audioCtx.destination);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));currentAudio={audio,audioCtx}}const mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm';recorder=new MediaRecorder(stream,{mimeType:mime});chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:'video/webm'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='bloom-studio-video.webm';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);stream.getTracks().forEach(t=>t.stop());if(currentAudio){currentAudio.audio.pause();currentAudio.audio.src='';currentAudio.audioCtx.close();currentAudio=null}$('status').textContent='Your video is ready! Check your Downloads folder.';button.disabled=false};recorder.start();const start=performance.now();function frame(now){const p=Math.min((now-start)/(seconds*1000),1);drawFn(p);if(p<1&&recorder.state==='recording')requestAnimationFrame(frame);else if(recorder.state==='recording')recorder.stop()}requestAnimationFrame(frame)}catch(err){$('status').textContent='Could not export. Try Chrome and check your audio file.';button.disabled=false;if(currentAudio){currentAudio.audio.pause();currentAudio.audioCtx.close();currentAudio=null}}}
+$('photos').addEventListener('change',e=>{const files=Array.from(e.target.files||[]).slice(0,8);images=[];files.forEach(file=>{const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{images.push(img);if(images.length===files.length)drawPhoto(0)};img.src=url});$('status').textContent=files.length?files.length+' photo(s) selected.':'No photos selected.'});
+$('makeSlideshow').onclick=()=>{if(!images.length){$('status').textContent='Please choose at least one photo first.';return}let i=0;drawPhoto(0);if(animationTimer)clearInterval(animationTimer);animationTimer=setInterval(()=>{i=(i+1)%images.length;drawPhoto(i)},Number($('seconds').value)*1000);$('status').textContent='Preview playing. Export when you are ready.'};
+$('exportPhotos').onclick=()=>{if(!images.length){$('status').textContent='Please choose at least one photo first.';return}if(animationTimer)clearInterval(animationTimer);const per=Number($('seconds').value);startExport(p=>{const i=Math.min(images.length-1,Math.floor(p*images.length));drawPhoto(i)},per*images.length,$('photoAudio').files[0],$('exportPhotos'))};
+$('previewQuote').onclick=()=>{if(animationTimer)clearInterval(animationTimer);const start=performance.now(),duration=Number($('duration').value)*1000;function tick(now){const p=Math.min((now-start)/duration,1);drawQuote(p);if(p<1)animationTimer=requestAnimationFrame(tick)}animationTimer=requestAnimationFrame(tick);$('status').textContent='Quote preview playing.'};
+$('exportQuote').onclick=()=>{if(animationTimer)cancelAnimationFrame(animationTimer);startExport(p=>drawQuote(p),Number($('duration').value),$('quoteAudio').files[0],$('exportQuote'))};
+drawPlaceholder();
+</script>
+</body>
+</html>
